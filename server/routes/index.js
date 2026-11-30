@@ -25,10 +25,15 @@ import jobRoutes from './jobRoutes.js';
 import dataRoutes from './dataRoutes.js';
 import portalRoutes from './portalRoutes.js';
 import webhookRoutes from './webhookRoutes.js';
+import { getSystemStatusHtml } from '../services/system/statusPage.js';
 
 const router = express.Router();
 
-router.get('/health', (req, res) => {
+router.get('/health', async (req, res) => {
+  if (req.accepts('html') && !req.xhr && !req.query.json) {
+    const html = await getSystemStatusHtml(req);
+    return res.type('html').send(html);
+  }
   res.json({
     status: 'healthy',
     uptime: Math.floor(process.uptime()),

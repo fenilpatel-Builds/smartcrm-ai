@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import apiRoutes from './routes/index.js';
+import { getSystemStatusHtml } from './services/system/statusPage.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 
@@ -58,7 +59,11 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // Top-level Health & Readiness Probes (for load balancers & container orchestrators)
-app.get('/health', (req, res) => {
+app.get('/health', async (req, res) => {
+  if (req.accepts('html') && !req.xhr && !req.query.json) {
+    const html = await getSystemStatusHtml(req);
+    return res.type('html').send(html);
+  }
   res.json({
     status: 'healthy',
     uptime: Math.floor(process.uptime()),
@@ -96,7 +101,11 @@ app.use('/api', apiLimiter);
 app.use('/api/v1', apiRoutes);
 
 // Root route
-app.get('/', (req, res) => {
+app.get('/', async (req, res) => {
+  if (req.accepts('html') && !req.xhr && !req.query.json) {
+    const html = await getSystemStatusHtml(req);
+    return res.type('html').send(html);
+  }
   res.json({
     message: 'Welcome to SmartCRM — AI-Powered Customer Relationship & Subscription Management Platform API',
     documentation: '/api/v1/health',
