@@ -29,6 +29,19 @@ import { getSystemStatusHtml } from '../services/system/statusPage.js';
 
 const router = express.Router();
 
+router.get('/', async (req, res) => {
+  if (req.accepts('html') && !req.xhr && !req.query.json) {
+    const html = await getSystemStatusHtml(req);
+    return res.type('html').send(html);
+  }
+  res.json({
+    message: 'SmartCRM API v1 Gateway',
+    documentation: '/api/v1/health',
+    status: 'healthy',
+    version: '1.0.0',
+  });
+});
+
 router.get('/health', async (req, res) => {
   if (req.accepts('html') && !req.xhr && !req.query.json) {
     const html = await getSystemStatusHtml(req);
