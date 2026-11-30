@@ -288,7 +288,9 @@ export const Dashboard = () => {
             </span>
             <span className="text-[11px] font-semibold text-purple-600">Healthy</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Retention stability ratio</p>
+          <p className="text-[11px] text-slate-400 mt-1">
+            Retention stability ratio • Churn: <span className="font-semibold text-slate-700 dark:text-slate-300">{kpis.churnRate?.label || '0%'}</span>
+          </p>
         </Card>
       </div>
 
@@ -307,7 +309,7 @@ export const Dashboard = () => {
           </div>
           <div className="h-64 sm:h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={revenueTrend} margin={{ top: 10, right: 15, left: 10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#0d9488" stopOpacity={0.4} />
@@ -316,7 +318,7 @@ export const Dashboard = () => {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} tickFormatter={(val) => `$${val}`} />
+                <YAxis width={60} tick={{ fontSize: 11 }} tickFormatter={(val) => (val >= 1000 ? `$${(val / 1000).toFixed(0)}k` : `$${val}`)} />
                 <Tooltip
                   formatter={(value) => [`$${value.toLocaleString()}`, 'Revenue']}
                   contentStyle={{
@@ -386,10 +388,10 @@ export const Dashboard = () => {
           </div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={planRevenue} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={planRevenue} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="planName" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} tickFormatter={(val) => `$${val}`} />
+                <YAxis width={55} tick={{ fontSize: 11 }} tickFormatter={(val) => (val >= 1000 ? `$${(val / 1000).toFixed(0)}k` : `$${val}`)} />
                 <Tooltip
                   formatter={(val) => [`$${val.toLocaleString()}`, 'Estimated MRR']}
                   contentStyle={{
@@ -417,10 +419,10 @@ export const Dashboard = () => {
           </div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={customerLifecycle} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={customerLifecycle} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="status" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
+                <YAxis width={35} tick={{ fontSize: 11 }} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#0f172a',

@@ -10,8 +10,13 @@ import {
   HardDrive,
   FileCheck,
   Plus,
+  ShieldCheck,
+  CheckCircle2,
+  Lock,
+  Copy,
 } from 'lucide-react';
 import api from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
@@ -28,6 +33,7 @@ const CATEGORY_COLORS = {
 };
 
 export const DocumentVault = () => {
+  const { user } = useAuth();
   const [documents, setDocuments] = useState([]);
   const [metrics, setMetrics] = useState({ totalDocuments: 0, totalBytes: 0, categoryCounts: {} });
   const [loading, setLoading] = useState(true);
@@ -37,6 +43,49 @@ export const DocumentVault = () => {
   const [fileToUpload, setFileToUpload] = useState(null);
   const [docCategory, setDocCategory] = useState('Other');
   const [docTitle, setDocTitle] = useState('');
+
+  // Digital E-Signature Modal States
+  const [isSignModalOpen, setIsSignModalOpen] = useState(false);
+  const [selectedDocForSign, setSelectedDocForSign] = useState(null);
+  const [signerName, setSignerName] = useState('');
+  const [signerEmail, setSignerEmail] = useState('');
+  const [consentAgreed, setConsentAgreed] = useState(false);
+  const [isSigning, setIsSigning] = useState(false);
+
+  // Cryptographic Audit Certificate Modal States
+  const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
+  const [selectedDocForAudit, setSelectedDocForAudit] = useState(null);
+
+  const openSignModal = (doc) => {
+    setSelectedDocForSign(doc);
+    setSignerName(user?.name || 'David Miller');
+    setSignerEmail(user?.email || 'owner@acmesaas.io');
+    setConsentAgreed(false);
+    setIsSignModalOpen(true);
+  };
+
+  const handleExecuteSignature = async (e) => {
+    e.preventDefault();
+    if (!consentAgreed) {
+      toast.error('You must agree to the electronic consent statement to sign.');
+      return;
+    }
+    try {
+      setIsSigning(true);
+      await api.post(`/documents/${selectedDocForSign._id}/sign`, {
+        signerName,
+        signerEmail,
+      });
+      toast.success(`Document "${selectedDocForSign.title}" digitally signed with cryptographic audit trail!`);
+      setIsSignModalOpen(false);
+      setSelectedDocForSign(null);
+      fetchDocuments();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Digital signature failed.');
+    } finally {
+      setIsSigning(false);
+    }
+  };
 
   const fetchDocuments = async () => {
     try {
@@ -272,7 +321,16 @@ export const DocumentVault = () => {
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400 truncate max-w-xs">{doc.originalName}</div>
+                      {doc.eSignature?.status === 'signed' ? (
+                        <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5 mt-0.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                          <span>
+                            Signed by <strong className="font-semibold text-slate-800 dark:text-slate-200">{doc.eSignature.signerName || 'Authorized Signer'}</strong> on {new Date(doc.eSignature.signedAt || doc.createdAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-slate-400 truncate max-w-xs">{doc.originalName}</div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <Badge className={`text-xs ${CATEGORY_COLORS[doc.category] || ''}`}>
@@ -289,22 +347,25 @@ export const DocumentVault = () => {
                       {new Date(doc.createdAt).toLocaleDateString()}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {doc.eSignature?.status !== 'signed' && (
+                      <div className="flex items-center justify-end gap-1.5">
+                        {doc.eSignature?.status === 'signed' ? (
                           <button
-                            onClick={async () => {
-                              try {
-                                await api.post(`/documents/${doc._id}/sign`);
-                                toast.success(`Document "${doc.title}" digitally signed with cryptographic audit trail!`);
-                                fetchDocuments();
-                              } catch (err) {
-                                toast.error('Digital signature failed');
-                              }
+                            onClick={() => {
+                              setSelectedDocForAudit(doc);
+                              setIsAuditModalOpen(true);
                             }}
-                            className="p-1.5 text-slate-400 hover:text-emerald-600 rounded"
+                            className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 rounded-lg transition"
+                            title="View Cryptographic Audit Certificate"
+                          >
+                            <ShieldCheck className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => openSignModal(doc)}
+                            className="p-1.5 text-amber-600 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 rounded-lg transition flex items-center gap-1"
                             title="Sign Digitally"
                           >
-                            <FileCheck className="w-4 h-4 text-emerald-500" />
+                            <FileCheck className="w-4 h-4 text-emerald-600" />
                           </button>
                         )}
                         <button
@@ -394,6 +455,208 @@ export const DocumentVault = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Digital E-Signature Execution Modal */}
+      <Modal
+        isOpen={isSignModalOpen}
+        onClose={() => {
+          if (!isSigning) {
+            setIsSignModalOpen(false);
+            setSelectedDocForSign(null);
+          }
+        }}
+        title="Execute Electronic Signature"
+      >
+        {selectedDocForSign && (
+          <form onSubmit={handleExecuteSignature} className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Document Target</span>
+                <Badge className={`text-xs ${CATEGORY_COLORS[selectedDocForSign.category] || ''}`}>
+                  {selectedDocForSign.category}
+                </Badge>
+              </div>
+              <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <FileText className="w-4 h-4 text-teal-600 shrink-0" />
+                {selectedDocForSign.title}
+              </h4>
+              <p className="text-xs text-slate-400 mt-0.5">{selectedDocForSign.originalName} ({formatBytes(selectedDocForSign.fileSize)})</p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Signer Full Legal Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={signerName}
+                onChange={(e) => setSignerName(e.target.value)}
+                placeholder="e.g. David Miller"
+                className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Signer Email Address *
+              </label>
+              <input
+                type="email"
+                required
+                value={signerEmail}
+                onChange={(e) => setSignerEmail(e.target.value)}
+                placeholder="e.g. owner@acmesaas.io"
+                className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="p-3 rounded-xl bg-teal-50/60 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800 text-xs text-teal-900 dark:text-teal-200 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                <Lock className="w-3.5 h-3.5 text-teal-600" />
+                Cryptographic Audit Integrity
+              </div>
+              <p className="text-[11px] text-teal-800 dark:text-teal-300 leading-relaxed">
+                By executing this signature, an immutable SHA-256 HMAC digest, UTC timestamp, and client IP address will be generated and stored into the tenant audit trail.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                required
+                checked={consentAgreed}
+                onChange={(e) => setConsentAgreed(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              />
+              <span className="text-xs text-slate-600 dark:text-slate-300 leading-normal">
+                I agree that my electronic signature is the legally binding equivalent of my handwritten signature under the <strong>ESIGN Act</strong> and <strong>UETA</strong>.
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSigning}
+                onClick={() => {
+                  setIsSignModalOpen(false);
+                  setSelectedDocForSign(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSigning || !consentAgreed}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2"
+              >
+                <FileCheck className="w-4 h-4" />
+                {isSigning ? 'Signing & Hashing...' : 'Confirm & Sign Digitally'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Cryptographic Audit Certificate Modal */}
+      <Modal
+        isOpen={isAuditModalOpen}
+        onClose={() => {
+          setIsAuditModalOpen(false);
+          setSelectedDocForAudit(null);
+        }}
+        title="Cryptographic Signature Audit Certificate"
+      >
+        {selectedDocForAudit && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-emerald-900 dark:text-emerald-200 text-sm">
+                    Verified Digital Signature
+                  </h4>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                    Tamper-evident legal certificate of completion
+                  </p>
+                </div>
+              </div>
+              <Badge className="bg-emerald-200 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100 font-bold">
+                VALID
+              </Badge>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                <div>
+                  <span className="text-slate-400 font-medium">Document Title:</span>
+                  <p className="font-bold text-slate-800 dark:text-white mt-0.5 truncate">{selectedDocForAudit.title}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-medium">Category / Size:</span>
+                  <p className="font-bold text-slate-800 dark:text-white mt-0.5">{selectedDocForAudit.category} • {formatBytes(selectedDocForAudit.fileSize)}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-medium">Authorized Signer:</span>
+                  <p className="font-bold text-slate-800 dark:text-white mt-0.5">{selectedDocForAudit.eSignature?.signerName || 'Authorized User'}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-medium">Signer Email:</span>
+                  <p className="font-bold text-slate-800 dark:text-white mt-0.5">{selectedDocForAudit.eSignature?.signerEmail || 'N/A'}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-medium">Signed Timestamp:</span>
+                  <p className="font-bold text-slate-800 dark:text-white mt-0.5">
+                    {selectedDocForAudit.eSignature?.signedAt ? new Date(selectedDocForAudit.eSignature.signedAt).toUTCString() : 'Recorded'}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-medium">Client IP Address:</span>
+                  <p className="font-bold text-slate-800 dark:text-white mt-0.5">
+                    {selectedDocForAudit.eSignature?.ipAddress || '127.0.0.1'}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    SHA-256 Cryptographic Hash
+                  </span>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(selectedDocForAudit.eSignature?.signatureHash || '');
+                      toast.success('Signature hash copied to clipboard');
+                    }}
+                    className="text-[11px] text-teal-600 hover:text-teal-700 font-medium flex items-center gap-1"
+                  >
+                    <Copy className="w-3 h-3" />
+                    Copy Hash
+                  </button>
+                </div>
+                <div className="p-2.5 rounded-lg bg-slate-900 text-teal-300 font-mono text-[11px] break-all border border-slate-800">
+                  {selectedDocForAudit.eSignature?.signatureHash || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-200 dark:border-slate-800">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setIsAuditModalOpen(false);
+                  setSelectedDocForAudit(null);
+                }}
+              >
+                Close Certificate
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

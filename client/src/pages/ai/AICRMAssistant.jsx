@@ -25,6 +25,45 @@ const SUGGESTED_PROMPTS = [
   'Draft a contract renewal re-engagement email for annual subscribers',
 ];
 
+const renderFormattedContent = (content) => {
+  if (!content) return null;
+  const lines = content.split('\n');
+  return (
+    <div className="space-y-1.5 leading-relaxed">
+      {lines.map((line, lineIdx) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={lineIdx} className="h-1.5" />;
+
+        const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
+        const cleanLine = isBullet ? trimmed.slice(2) : trimmed;
+
+        const parts = cleanLine.split(/(\*\*[^*]+\*\*)/g);
+        const parsed = parts.map((part, partIdx) => {
+          if (part.startsWith('**') && part.endsWith('**')) {
+            return (
+              <strong key={partIdx} className="font-semibold text-slate-900 dark:text-white">
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          return part;
+        });
+
+        if (isBullet) {
+          return (
+            <div key={lineIdx} className="flex items-start gap-2 ml-2">
+              <span className="text-teal-500 font-bold mt-0.5 text-xs">•</span>
+              <span className="flex-1">{parsed}</span>
+            </div>
+          );
+        }
+
+        return <div key={lineIdx}>{parsed}</div>;
+      })}
+    </div>
+  );
+};
+
 export const AICRMAssistant = () => {
   const [messages, setMessages] = useState([
     {
@@ -168,7 +207,11 @@ export const AICRMAssistant = () => {
                   : 'bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-tl-xs'
               }`}
             >
-              <div className="whitespace-pre-wrap leading-relaxed">{m.content}</div>
+              {m.role === 'user' ? (
+                <div className="whitespace-pre-wrap leading-relaxed">{m.content}</div>
+              ) : (
+                renderFormattedContent(m.content)
+              )}
               <div
                 className={`text-[10px] mt-1.5 ${
                   m.role === 'user' ? 'text-teal-100 text-right' : 'text-slate-400'

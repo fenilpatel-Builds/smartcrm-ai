@@ -249,8 +249,8 @@ export const signDocument = async (req, res, next) => {
     doc.eSignature = {
       required: true,
       status: 'signed',
-      signerEmail: req.user.email,
-      signerName: req.user.name,
+      signerEmail: req.body.signerEmail || req.user.email,
+      signerName: req.body.signerName || req.user.name,
       signatureHash,
       signedAt: new Date(),
       ipAddress: req.ip || req.headers['x-forwarded-for'] || '127.0.0.1',

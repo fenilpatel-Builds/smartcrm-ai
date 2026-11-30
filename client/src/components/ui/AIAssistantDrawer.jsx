@@ -3,6 +3,42 @@ import { X, Sparkles, Send, Bot, User, ArrowUpRight, Loader2 } from 'lucide-reac
 import api from '../../services/api';
 import { Link } from 'react-router-dom';
 
+const renderFormattedText = (text) => {
+  if (!text) return null;
+  const lines = text.split('\n');
+  return (
+    <div className="space-y-1">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={idx} className="h-1" />;
+        const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
+        const clean = isBullet ? trimmed.slice(2) : trimmed;
+        const parts = clean.split(/(\*\*[^*]+\*\*)/g);
+        const parsed = parts.map((part, pIdx) => {
+          if (part.startsWith('**') && part.endsWith('**')) {
+            return (
+              <strong key={pIdx} className="font-semibold text-slate-900 dark:text-white">
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          return part;
+        });
+
+        if (isBullet) {
+          return (
+            <div key={idx} className="flex items-start gap-1.5 ml-1">
+              <span className="text-teal-500 font-bold">•</span>
+              <span>{parsed}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{parsed}</p>;
+      })}
+    </div>
+  );
+};
+
 export const AIAssistantDrawer = ({ isOpen, onClose }) => {
   const [messages, setMessages] = useState([
     {
@@ -124,7 +160,11 @@ export const AIAssistantDrawer = ({ isOpen, onClose }) => {
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-tl-none border border-slate-200/60 dark:border-slate-700/60'
                   }`}
                 >
-                  <p className="whitespace-pre-line">{msg.text}</p>
+                  {msg.sender === 'user' ? (
+                    <p className="whitespace-pre-line">{msg.text}</p>
+                  ) : (
+                    renderFormattedText(msg.text)
+                  )}
 
                   {/* Render related data items if available */}
                   {msg.data && msg.data.length > 0 && (

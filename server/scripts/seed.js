@@ -204,7 +204,8 @@ export const seedDatabase = async () => {
     for (let i = 0; i < customerRawData.length; i++) {
       const c = customerRawData[i];
       const assignedUser = teamUserIds[i % teamUserIds.length];
-      const createdDaysAgo = 30 + (i * 5);
+      // Distribute across last 60 days: 12 customers in current 30d, 10 in prior 30-60d for healthy +20% SaaS growth
+      const createdDaysAgo = i < 12 ? (2 + i * 2.2) : (32 + (i - 12) * 2.5);
       const createdAt = new Date(Date.now() - createdDaysAgo * 24 * 60 * 60 * 1000);
 
       const customer = await Customer.create({
