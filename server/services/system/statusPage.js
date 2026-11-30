@@ -277,6 +277,9 @@ export const getSystemStatusHtml = async (req) => {
         <a href="http://localhost:5173/" class="btn btn-primary" target="_blank">
           Open Frontend Dashboard (5173) &rarr;
         </a>
+        <a href="/database" class="btn" style="background: #10b981; color: #ffffff;">
+          🍃 View MongoDB Collections (${collectionsCount})
+        </a>
         <a href="http://localhost:5173/login" class="btn btn-secondary" target="_blank">
           1-Click Demo Login
         </a>
@@ -290,6 +293,7 @@ export const getSystemStatusHtml = async (req) => {
           ${isDbReady ? 'Connected' : 'Disconnected'}
         </div>
         <div class="card-meta">mongodb://${dbHost}:${dbPort}/${dbName} (${collectionsCount} collections)</div>
+        <a href="/database" style="display: inline-block; margin-top: 8px; font-size: 11px; font-weight: 700; color: #34d399; text-decoration: underline;">Explore Live Collections in Browser &rarr;</a>
       </div>
 
       <div class="card">

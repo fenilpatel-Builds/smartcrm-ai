@@ -26,8 +26,26 @@ import dataRoutes from './dataRoutes.js';
 import portalRoutes from './portalRoutes.js';
 import webhookRoutes from './webhookRoutes.js';
 import { getSystemStatusHtml } from '../services/system/statusPage.js';
+import { getDbExplorerHtml } from '../services/system/dbExplorerPage.js';
 
 const router = express.Router();
+
+router.get('/database', async (req, res) => {
+  const html = await getDbExplorerHtml();
+  return res.type('html').send(html);
+});
+
+router.get('/database/raw/:collection', async (req, res) => {
+  try {
+    const colName = req.params.collection;
+    const db = mongoose.connection.db;
+    if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+    const docs = await db.collection(colName).find({}).limit(50).toArray();
+    return res.json({ success: true, count: docs.length, documents: docs });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
 
 router.get('/', async (req, res) => {
   if (req.accepts('html') && !req.xhr && !req.query.json) {

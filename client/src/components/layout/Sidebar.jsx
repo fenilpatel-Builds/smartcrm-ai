@@ -23,6 +23,7 @@ import {
   Shield,
   UserCheck,
   Settings,
+  Database,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -73,6 +74,7 @@ export const Sidebar = ({ isMobileOpen, onClose }) => {
     {
       title: 'Administration',
       items: [
+        { name: 'MongoDB Database', href: 'http://localhost:5001/database', icon: Database, badge: 'LIVE' },
         { name: 'Compliance Audit Trail', to: '/audit-logs', icon: Shield },
         ...(user?.role === 'owner' || user?.role === 'super_admin' || user?.role === 'org_admin'
           ? [{ name: 'Team Management', to: '/settings/team', icon: UserCheck }]
@@ -143,30 +145,51 @@ export const Sidebar = ({ isMobileOpen, onClose }) => {
               <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">
                 {section.title}
               </p>
-              {section.items.map((item) => (
-                <NavLink
-                  key={item.name}
-                  to={item.to}
-                  onClick={() => onClose && onClose()}
-                  className={({ isActive }) =>
-                    `flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                      isActive
-                        ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 font-semibold shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
-                    }`
-                  }
-                >
-                  <div className="flex items-center gap-2.5">
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    <span>{item.name}</span>
-                  </div>
-                  {item.badge && (
-                    <span className="px-1.5 py-0.2 text-[9px] font-extrabold uppercase rounded bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-xs">
-                      {item.badge}
-                    </span>
-                  )}
-                </NavLink>
-              ))}
+              {section.items.map((item) =>
+                item.href ? (
+                  <a
+                    key={item.name}
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => onClose && onClose()}
+                    className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-300 transition-all"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <item.icon className="w-4 h-4 shrink-0" />
+                      <span className="font-semibold">{item.name}</span>
+                    </div>
+                    {item.badge && (
+                      <span className="px-1.5 py-0.2 text-[9px] font-extrabold uppercase rounded bg-emerald-600 text-white shadow-xs">
+                        {item.badge}
+                      </span>
+                    )}
+                  </a>
+                ) : (
+                  <NavLink
+                    key={item.name}
+                    to={item.to}
+                    onClick={() => onClose && onClose()}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                        isActive
+                          ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 font-semibold shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
+                      }`
+                    }
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <item.icon className="w-4 h-4 shrink-0" />
+                      <span>{item.name}</span>
+                    </div>
+                    {item.badge && (
+                      <span className="px-1.5 py-0.2 text-[9px] font-extrabold uppercase rounded bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-xs">
+                        {item.badge}
+                      </span>
+                    )}
+                  </NavLink>
+                )
+              )}
             </div>
           ))}
         </nav>

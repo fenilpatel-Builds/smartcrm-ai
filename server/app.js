@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import apiRoutes from './routes/index.js';
 import { getSystemStatusHtml } from './services/system/statusPage.js';
+import { getDbExplorerHtml } from './services/system/dbExplorerPage.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 
@@ -92,6 +93,12 @@ app.get('/ready', (req, res) => {
     version: '1.0.0',
     requestId: req.id,
   });
+});
+
+// Interactive Web MongoDB Database Explorer
+app.get('/database', async (req, res) => {
+  const html = await getDbExplorerHtml();
+  return res.type('html').send(html);
 });
 
 // Rate Limiting
