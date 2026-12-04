@@ -9,5 +9,6 @@ router.use(authenticate, enforceTenant);
 
 router.get('/dashboard', analyticsController.getDashboardAnalytics);
 router.get('/reports', analyticsController.getReports);
+router.get('/audit-logs', analyticsController.getAuditLogs);
 
 export default router;

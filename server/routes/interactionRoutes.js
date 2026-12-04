@@ -7,6 +7,7 @@ const router = express.Router();
 
 router.use(authenticate, enforceTenant);
 
+router.get('/', interactionController.listOrganizationInteractions);
 router.patch('/:id', interactionController.updateInteraction);
 router.delete('/:id', interactionController.deleteInteraction);
 

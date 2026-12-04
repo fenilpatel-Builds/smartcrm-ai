@@ -23,6 +23,7 @@ import { InteractionLog } from '../models/InteractionLog.js';
 import { Task } from '../models/Task.js';
 import { AIInsight } from '../models/AIInsight.js';
 import { Notification } from '../models/Notification.js';
+import { EmailLog } from '../models/EmailLog.js';
 
 dotenv.config();
 
@@ -54,6 +55,7 @@ export const seedDatabase = async () => {
       Task.deleteMany({}),
       AIInsight.deleteMany({}),
       Notification.deleteMany({}),
+      EmailLog.deleteMany({}),
     ]);
 
     console.log('[Seed] Creating Demo Organization...');
@@ -770,6 +772,70 @@ export const seedDatabase = async () => {
       logs: ['Trigger: deal_won', 'Created task: Schedule Customer Onboarding Call'],
       executedAt: new Date(Date.now() - 86400000),
     });
+
+    console.log('[Seed] Creating Tracked Outbound Email Logs...');
+    await EmailLog.insertMany([
+      {
+        organizationId: organization._id,
+        recipient: { name: customers[0].name, email: customers[0].email },
+        sender: { name: owner.name, email: owner.email },
+        subject: 'Welcome to Acme SaaS Innovations — Enterprise Onboarding',
+        textBody: 'Welcome aboard! Your dedicated customer success portal is active.',
+        templateType: 'customer_onboarding',
+        status: 'delivered',
+        provider: 'mock',
+        providerMessageId: 'msg_acme_onboard_001',
+        relatedEntityType: 'customer',
+        relatedEntityId: customers[0]._id,
+        sentBy: owner._id,
+        sentAt: new Date(Date.now() - 6 * 86400000),
+      },
+      {
+        organizationId: organization._id,
+        recipient: { name: customers[4].name, email: customers[4].email },
+        sender: { name: owner.name, email: owner.email },
+        subject: 'Action Required: Invoice ACME-2026-0005 Payment Reminder',
+        textBody: 'Your subscription invoice ACME-2026-0005 is currently overdue. Please settle via your Client Portal.',
+        templateType: 'invoice_notice',
+        status: 'sent',
+        provider: 'mock',
+        providerMessageId: 'msg_acme_inv_005',
+        relatedEntityType: 'customer',
+        relatedEntityId: customers[4]._id,
+        sentBy: manager._id,
+        sentAt: new Date(Date.now() - 2 * 86400000),
+      },
+      {
+        organizationId: organization._id,
+        recipient: { name: customers[1].name, email: customers[1].email },
+        sender: { name: manager.name, email: manager.email },
+        subject: 'Upcoming Annual Subscription Renewal Review',
+        textBody: 'Your annual Growth Pro plan renews next month. Let us review your team expansion seats.',
+        templateType: 'renewal_reminder',
+        status: 'delivered',
+        provider: 'mock',
+        providerMessageId: 'msg_acme_renew_002',
+        relatedEntityType: 'customer',
+        relatedEntityId: customers[1]._id,
+        sentBy: manager._id,
+        sentAt: new Date(Date.now() - 1 * 86400000),
+      },
+      {
+        organizationId: organization._id,
+        recipient: { name: customers[2].name, email: customers[2].email },
+        sender: { name: employee.name, email: employee.email },
+        subject: 'Q4 Strategic Business Review & API Usage Metrics',
+        textBody: 'Sharing your latest quarterly usage insights and retention roadmap.',
+        templateType: 'custom',
+        status: 'delivered',
+        provider: 'mock',
+        providerMessageId: 'msg_acme_qbr_003',
+        relatedEntityType: 'customer',
+        relatedEntityId: customers[2]._id,
+        sentBy: employee._id,
+        sentAt: new Date(Date.now() - 12 * 3600000),
+      },
+    ]);
 
     console.log('===============================================================');
     console.log('✅ SEED COMPLETED SUCCESSFULLY!');

@@ -6,7 +6,7 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import apiRoutes from './routes/index.js';
 import { getSystemStatusHtml } from './services/system/statusPage.js';
-import { getDbExplorerHtml } from './services/system/dbExplorerPage.js';
+import { getDbExplorerHtml, getDbExplorerScript } from './services/system/dbExplorerPage.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 
@@ -31,9 +31,12 @@ app.use(
 
 // CORS configuration
 const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
+  process.env.CLIENT_URL || 'http://localhost:5174',
+  'http://localhost:5173',
+  'http://localhost:5174',
   'http://localhost:3000',
   'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
 ];
 
 app.use(
@@ -99,6 +102,10 @@ app.get('/ready', (req, res) => {
 app.get('/database', async (req, res) => {
   const html = await getDbExplorerHtml();
   return res.type('html').send(html);
+});
+
+app.get('/database/explorer.js', (req, res) => {
+  return res.type('application/javascript').send(getDbExplorerScript());
 });
 
 // Rate Limiting

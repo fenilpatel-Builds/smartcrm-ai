@@ -45,6 +45,9 @@ export const CustomerDetail = () => {
   const [isLogInteractionOpen, setIsLogInteractionOpen] = useState(false);
   const [isCreateSubOpen, setIsCreateSubOpen] = useState(false);
   const [isUpgradeSubOpen, setIsUpgradeSubOpen] = useState(false);
+  const [isPortalModalOpen, setIsPortalModalOpen] = useState(false);
+  const [portalTokenUrl, setPortalTokenUrl] = useState('');
+  const [portalTokenPath, setPortalTokenPath] = useState('');
   const [availablePlans, setAvailablePlans] = useState([]);
 
   // Forms
@@ -319,13 +322,25 @@ export const CustomerDetail = () => {
                   const res = await api.post(`/portal/generate-link/${id}`);
                   token = res.data.portalAccessToken;
                 }
-                const url = `${window.location.origin}/portal/${token}`;
-                navigator.clipboard.writeText(url);
-                toast.success('Customer Portal link copied to clipboard!', {
+                const portalPath = `/portal/${token}`;
+                const url = `${window.location.origin}${portalPath}`;
+                setPortalTokenPath(portalPath);
+                setPortalTokenUrl(url);
+                setIsPortalModalOpen(true);
+
+                try {
+                  if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(url);
+                  }
+                } catch {
+                  // Clipboard API may be restricted in non-HTTPS or headless contexts
+                }
+
+                toast.success('Customer Portal link ready!', {
                   description: 'Clients can view and pay invoices directly from this link.',
                   action: {
                     label: 'Open',
-                    onClick: () => window.open(url, '_blank'),
+                    onClick: () => navigate(portalPath),
                   },
                 });
               } catch (err) {
@@ -1239,6 +1254,64 @@ export const CustomerDetail = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Customer Self-Service Portal Link Modal */}
+      <Modal
+        isOpen={isPortalModalOpen}
+        onClose={() => setIsPortalModalOpen(false)}
+        title="Customer Self-Service Billing Portal"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Share this secure self-service link with <strong>{customer?.name}</strong>. Clients can review active subscriptions, download PDF invoices, pay outstanding balances, and submit support tickets without needing a CRM employee login.
+          </p>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              Direct Portal URL
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={portalTokenUrl}
+                onClick={(e) => e.target.select()}
+                className="flex-1 px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(portalTokenUrl);
+                    toast.success('Portal URL copied to clipboard!');
+                  } catch {
+                    toast.info('Select the URL field and press Ctrl+C to copy.');
+                  }
+                }}
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <Button type="button" variant="outline" onClick={() => setIsPortalModalOpen(false)}>
+              Close
+            </Button>
+            <Link
+              to={portalTokenPath || '/'}
+              onClick={() => setIsPortalModalOpen(false)}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition"
+            >
+              <ExternalLink className="w-4 h-4" />
+              Open Client Portal
+            </Link>
+          </div>
+        </div>
       </Modal>
     </div>
   );

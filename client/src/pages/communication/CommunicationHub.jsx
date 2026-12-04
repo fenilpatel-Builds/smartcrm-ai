@@ -109,15 +109,12 @@ export const CommunicationHub = () => {
   };
 
   useEffect(() => {
-    if (activeTab === 'activities') {
-      fetchLogs();
-    } else {
-      fetchEmailLogs();
-      if (customers.length === 0) {
-        api.get('/customers?limit=100').then((r) => setCustomers(r.data.data || []));
-      }
+    fetchLogs();
+    fetchEmailLogs();
+    if (customers.length === 0) {
+      api.get('/customers?limit=100').then((r) => setCustomers(r.data.data || []));
     }
-  }, [activeTab, typeFilter, emailStatusFilter]);
+  }, [typeFilter, emailStatusFilter]);
 
   const handleCreateActivity = async (e) => {
     e.preventDefault();

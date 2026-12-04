@@ -29,6 +29,15 @@ export const getDbExplorerHtml = async () => {
     } catch (e) {}
   }
 
+  const clientUrl = process.env.CLIENT_URL || 'http://localhost:5174';
+  const clientPort = (() => {
+    try {
+      return new URL(clientUrl).port || '5174';
+    } catch {
+      return '5174';
+    }
+  })();
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -285,8 +294,8 @@ export const getDbExplorerHtml = async () => {
       </div>
     </div>
     <div class="nav-actions">
-      <a href="http://localhost:5173/" class="btn btn-teal" target="_blank">
-        &larr; Open SmartCRM Web Dashboard (5173)
+      <a href="${clientUrl}/" class="btn btn-teal" target="_blank">
+        &larr; Open SmartCRM Web Dashboard (${clientPort})
       </a>
       <a href="/api/v1/health" class="btn btn-ghost">
         API Gateway Health
@@ -297,14 +306,14 @@ export const getDbExplorerHtml = async () => {
   <div class="main-layout">
     <div class="sidebar">
       <div class="sidebar-header">
-        <input type="text" id="colSearch" placeholder="Search collections..." oninput="filterCollections()">
+        <input type="text" id="colSearch" placeholder="Search collections...">
       </div>
       <div class="collections-list" id="colsList">
         ${collections
           .map(
             (c) => `
-          <div class="col-item ${c.name === initialCol.name ? 'active' : ''}" onclick="selectCollection('${c.name}', ${c.count}, this)">
-            <span class="col-name">${c.name}</span>
+          <div class="col-item ${c.name === initialCol.name ? 'active' : ''}" data-collection="${escapeHtml(c.name)}" data-count="${c.count}">
+            <span class="col-name">${escapeHtml(c.name)}</span>
             <span class="badge">${c.count}</span>
           </div>`
           )
@@ -315,10 +324,10 @@ export const getDbExplorerHtml = async () => {
     <div class="content-area">
       <div class="content-header">
         <div>
-          <h2 id="activeColTitle">Collection: ${initialCol.name}</h2>
+          <h2 id="activeColTitle">Collection: ${escapeHtml(initialCol.name)}</h2>
           <div class="meta" id="activeColMeta">${initialCol.count} document(s) stored in MongoDB</div>
         </div>
-        <button class="btn btn-ghost" onclick="copyCurrentJson()">
+        <button type="button" class="btn btn-ghost" id="copyJsonBtn">
           Copy Raw JSON
         </button>
       </div>
@@ -332,7 +341,7 @@ export const getDbExplorerHtml = async () => {
                   (doc, i) => `
             <div class="doc-card">
               <div class="doc-header">
-                <div>Document #${i + 1} &bull; <span class="doc-id">_id: ${doc._id}</span></div>
+                <div>Document #${i + 1} &bull; <span class="doc-id">_id: ${escapeHtml(doc._id)}</span></div>
                 <div>${doc.createdAt ? new Date(doc.createdAt).toLocaleString() : ''}</div>
               </div>
               <div class="doc-body">${escapeHtml(JSON.stringify(doc, null, 2))}</div>
@@ -344,79 +353,129 @@ export const getDbExplorerHtml = async () => {
     </div>
   </div>
 
-  <script>
-    let currentCollection = '${initialCol.name}';
-    let currentDocsCache = ${JSON.stringify(initialDocs)};
-
-    function formatJson(obj) {
-      const json = JSON.stringify(obj, null, 2);
-      return json
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/("(\\\\u[a-zA-Z0-9]{4}|\\\\[^u]|[^\\\\"])*"(\\s*:)?|\\b(true|false|null)\\b|-?\\d+(?:\\.\\d*)?(?:[eE][+\\-]?\\d+)?)/g, function (match) {
-          let cls = 'json-num';
-          if (/^"/.test(match)) {
-            if (/:$/.test(match)) {
-              cls = 'json-key';
-            } else {
-              cls = 'json-str';
-            }
-          } else if (/true|false/.test(match)) {
-            cls = 'json-bool';
-          } else if (/null/.test(match)) {
-            cls = 'json-null';
-          }
-          return '<span class="' + cls + '">' + match + '</span>';
-        });
-    }
-
-    async function selectCollection(name, count, el) {
-      document.querySelectorAll('.col-item').forEach(i => i.classList.remove('active'));
-      if (el) el.classList.add('active');
-
-      currentCollection = name;
-      document.getElementById('activeColTitle').innerText = 'Collection: ' + name;
-      document.getElementById('activeColMeta').innerText = count + ' document(s) stored in MongoDB';
-
-      const container = document.getElementById('docsContainer');
-      container.innerHTML = '<div class="loading-state">Fetching documents from MongoDB...</div>';
-
-      try {
-        const res = await fetch('/api/v1/database/raw/' + name);
-        const data = await res.json();
-        currentDocsCache = data.documents || [];
-
-        if (currentDocsCache.length === 0) {
-          container.innerHTML = '<div class="loading-state">No documents in this collection.</div>';
-          return;
-        }
-
-        container.innerHTML = currentDocsCache.map((doc, idx) => {
-          return '<div class="doc-card">' +
-            '<div class="doc-header">' +
-              '<div>Document #' + (idx + 1) + ' &bull; <span class="doc-id">_id: ' + doc._id + '</span></div>' +
-              '<div>' + (doc.createdAt ? new Date(doc.createdAt).toLocaleString() : '') + '</div>' +
-            '</div>' +
-            '<div class="doc-body">' + formatJson(doc) + '</div>' +
-          '</div>';
-        }).join('');
-      } catch (err) {
-        container.innerHTML = '<div class="loading-state" style="color: #f87171">Failed to load documents: ' + err.message + '</div>';
-      }
-    }
-
-    function filterCollections() {
-      const q = document.getElementById('colSearch').value.toLowerCase();
-      document.querySelectorAll('.col-item').forEach(item => {
-        const name = item.querySelector('.col-name').innerText.toLowerCase();
-        item.style.display = name.includes(q) ? 'flex' : 'none';
-      });
-    }
-
-    function copyCurrentJson() {
-      navigator.clipboard.writeText(JSON.stringify(currentDocsCache, null, 2));
-      alert('Copied ' + currentDocsCache.length + ' documents from ' + currentCollection + ' to clipboard!');
-    }
-  </script>
+  <script src="/database/explorer.js" defer></script>
 </body>
 </html>`;
 };
+
+export const getDbExplorerScript = () => `
+(function () {
+  let currentCollection = 'customers';
+  let currentDocsCache = [];
+
+  const activeItem = document.querySelector('.col-item.active');
+  if (activeItem && activeItem.dataset.collection) {
+    currentCollection = activeItem.dataset.collection;
+  }
+
+  function formatJson(obj) {
+    const json = JSON.stringify(obj, null, 2);
+    return json
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/("(\\\\u[a-zA-Z0-9]{4}|\\\\[^u]|[^\\\\"])*"(\\s*:)?|\\b(true|false|null)\\b|-?\\d+(?:\\.\\d*)?(?:[eE][+\\-]?\\d+)?)/g, function (match) {
+        let cls = 'json-num';
+        if (/^"/.test(match)) {
+          cls = /:$/.test(match) ? 'json-key' : 'json-str';
+        } else if (/true|false/.test(match)) {
+          cls = 'json-bool';
+        } else if (/null/.test(match)) {
+          cls = 'json-null';
+        }
+        return '<span class="' + cls + '">' + match + '</span>';
+      });
+  }
+
+  function renderDocs(docs) {
+    const container = document.getElementById('docsContainer');
+    if (!container) return;
+    currentDocsCache = Array.isArray(docs) ? docs : [];
+
+    if (currentDocsCache.length === 0) {
+      container.innerHTML = '<div class="loading-state">No documents in this collection.</div>';
+      return;
+    }
+
+    container.innerHTML = currentDocsCache.map(function (doc, idx) {
+      const created = doc.createdAt ? new Date(doc.createdAt).toLocaleString() : '';
+      return '<div class="doc-card">' +
+        '<div class="doc-header">' +
+          '<div>Document #' + (idx + 1) + ' &bull; <span class="doc-id">_id: ' + String(doc._id || '') + '</span></div>' +
+          '<div>' + created + '</div>' +
+        '</div>' +
+        '<div class="doc-body">' + formatJson(doc) + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  async function selectCollection(name, count, el) {
+    document.querySelectorAll('.col-item').forEach(function (item) {
+      item.classList.remove('active');
+    });
+    if (el) el.classList.add('active');
+
+    currentCollection = name;
+    const titleEl = document.getElementById('activeColTitle');
+    const metaEl = document.getElementById('activeColMeta');
+    const container = document.getElementById('docsContainer');
+
+    if (titleEl) titleEl.innerText = 'Collection: ' + name;
+    if (metaEl) metaEl.innerText = count + ' document(s) stored in MongoDB';
+    if (container) container.innerHTML = '<div class="loading-state">Fetching documents from MongoDB...</div>';
+
+    try {
+      const res = await fetch('/api/v1/database/raw/' + encodeURIComponent(name));
+      const data = await res.json();
+      renderDocs(data.documents || []);
+    } catch (err) {
+      if (container) {
+        container.innerHTML = '<div class="loading-state" style="color: #f87171">Failed to load documents: ' + err.message + '</div>';
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const colsList = document.getElementById('colsList');
+    if (colsList) {
+      colsList.addEventListener('click', function (e) {
+        const item = e.target.closest('.col-item');
+        if (!item) return;
+        selectCollection(item.dataset.collection, item.dataset.count, item);
+      });
+    }
+
+    const searchInput = document.getElementById('colSearch');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        const q = searchInput.value.toLowerCase();
+        document.querySelectorAll('.col-item').forEach(function (item) {
+          const nameEl = item.querySelector('.col-name');
+          const name = nameEl ? nameEl.innerText.toLowerCase() : '';
+          item.style.display = name.includes(q) ? 'flex' : 'none';
+        });
+      });
+    }
+
+    const copyBtn = document.getElementById('copyJsonBtn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        const text = JSON.stringify(currentDocsCache, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text);
+        }
+        const prev = copyBtn.innerText;
+        copyBtn.innerText = 'Copied ' + currentDocsCache.length + ' docs!';
+        setTimeout(function () {
+          copyBtn.innerText = prev;
+        }, 2000);
+      });
+    }
+
+    // Load syntax-highlighted view for the initial active collection cleanly
+    if (activeItem) {
+      selectCollection(activeItem.dataset.collection, activeItem.dataset.count, activeItem);
+    }
+  });
+})();
+`;

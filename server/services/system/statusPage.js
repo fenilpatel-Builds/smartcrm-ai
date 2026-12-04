@@ -20,6 +20,14 @@ export const getSystemStatusHtml = async (req) => {
   const uptimeStr = `${hours > 0 ? `${hours}h ` : ''}${minutes}m ${seconds}s`;
 
   const memoryMb = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
+  const clientUrl = process.env.CLIENT_URL || 'http://localhost:5174';
+  const clientPort = (() => {
+    try {
+      return new URL(clientUrl).port || '5174';
+    } catch {
+      return '5174';
+    }
+  })();
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -271,16 +279,16 @@ export const getSystemStatusHtml = async (req) => {
     <div class="cta-banner">
       <div class="cta-text">
         <h2>Looking for the Web Application User Interface?</h2>
-        <p>The interactive SmartCRM frontend dashboard runs on port <strong>5173</strong>.</p>
+        <p>The interactive SmartCRM frontend dashboard runs on port <strong>${clientPort}</strong>.</p>
       </div>
       <div class="cta-buttons">
-        <a href="http://localhost:5173/" class="btn btn-primary" target="_blank">
-          Open Frontend Dashboard (5173) &rarr;
+        <a href="${clientUrl}/" class="btn btn-primary" target="_blank">
+          Open Frontend Dashboard (${clientPort}) &rarr;
         </a>
         <a href="/database" class="btn" style="background: #10b981; color: #ffffff;">
           🍃 View MongoDB Collections (${collectionsCount})
         </a>
-        <a href="http://localhost:5173/login" class="btn btn-secondary" target="_blank">
+        <a href="${clientUrl}/login" class="btn btn-secondary" target="_blank">
           1-Click Demo Login
         </a>
       </div>
@@ -299,7 +307,7 @@ export const getSystemStatusHtml = async (req) => {
       <div class="card">
         <div class="card-label">Backend REST API</div>
         <div class="card-value" style="color: #38bdf8">Port 5001</div>
-        <div class="card-meta">Node.js ${process.version} • Express 4.18</div>
+        <div class="card-meta">Node.js ${process.version} • Express 4.21</div>
       </div>
 
       <div class="card">
@@ -332,7 +340,7 @@ export const getSystemStatusHtml = async (req) => {
         <strong>Teacher / Evaluator Note:</strong><br>
         • <strong>Port 27017</strong> is MongoDB's internal binary wire protocol port (which displays <em>"access MongoDB over HTTP"</em> if opened directly in Chrome because it is a database, not a website).<br>
         • <strong>Port 5001</strong> is this Node/Express REST API engine.<br>
-        • <strong>Port 5173</strong> is the React SPA Web Dashboard that connects both together.
+        • <strong>Port ${clientPort}</strong> is the React SPA Web Dashboard that connects both together.
       </div>
     </div>
 

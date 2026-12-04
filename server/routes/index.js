@@ -26,13 +26,17 @@ import dataRoutes from './dataRoutes.js';
 import portalRoutes from './portalRoutes.js';
 import webhookRoutes from './webhookRoutes.js';
 import { getSystemStatusHtml } from '../services/system/statusPage.js';
-import { getDbExplorerHtml } from '../services/system/dbExplorerPage.js';
+import { getDbExplorerHtml, getDbExplorerScript } from '../services/system/dbExplorerPage.js';
 
 const router = express.Router();
 
 router.get('/database', async (req, res) => {
   const html = await getDbExplorerHtml();
   return res.type('html').send(html);
+});
+
+router.get('/database/explorer.js', (req, res) => {
+  return res.type('application/javascript').send(getDbExplorerScript());
 });
 
 router.get('/database/raw/:collection', async (req, res) => {
