@@ -335,7 +335,7 @@ export const seedDatabase = async () => {
           invoiceId: invoice._id,
           amount: invoice.total,
           currency: 'USD',
-          paymentMethod: 'credit_card',
+          paymentMethod: ['credit_card', 'razorpay', 'bank_transfer', 'stripe'][i % 4],
           transactionReference: `TXN-ACME-${Date.now()}-${i}`,
           status: 'paid',
           paidAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000),
@@ -354,7 +354,7 @@ export const seedDatabase = async () => {
           subscriptionId: sub._id,
           amount: Math.round(amount * (0.8 + Math.random() * 0.4)),
           currency: 'USD',
-          paymentMethod: 'credit_card',
+          paymentMethod: ['credit_card', 'razorpay', 'bank_transfer', 'stripe'][(m + i) % 4],
           transactionReference: `TXN-HIST-${m}-${i}`,
           status: 'paid',
           paidAt: pastDate,
@@ -388,7 +388,7 @@ export const seedDatabase = async () => {
       }
 
       // AI Insights: Churn & Upsell
-      const riskScore = isOverdue ? 82 : i === 3 ? 68 : 18;
+      const riskScore = isOverdue ? 82 : i === 3 ? 68 : i === 5 || i === 8 || i === 11 ? 48 : 18;
       const riskLevel = riskScore >= 66 ? 'High' : riskScore >= 36 ? 'Medium' : 'Low';
 
       await AIInsight.create({
@@ -399,8 +399,8 @@ export const seedDatabase = async () => {
         riskScore,
         riskFactors: isOverdue
           ? ['Unresolved overdue invoice', 'Subscription payment failure recorded']
-          : riskScore > 50
-          ? ['No recent interactions in 25 days', 'Renewal scheduled in under 10 days']
+          : riskScore > 36
+          ? ['Moderate interaction gap (18 days)', 'Seat utilization approaching cap']
           : ['Healthy payment history', 'Regular touchpoints'],
         recommendations: isOverdue
           ? ['Send immediate payment link', 'Schedule accounting alignment call']
@@ -408,6 +408,28 @@ export const seedDatabase = async () => {
         explanation: `Customer is flagged as ${riskLevel} risk based on current payment status and communication cadence.`,
         generatedAt: new Date(),
       });
+
+      if (!isOverdue && (i === 1 || i === 2 || i === 6)) {
+        await AIInsight.create({
+          organizationId: organization._id,
+          customerId: cust._id,
+          insightType: 'upsell',
+          riskLevel: 'Low',
+          riskScore: 14,
+          upsellOptions: [
+            {
+              recommendedPlan: 'Enterprise Scale',
+              reason: 'Consistent 100% on-time billing and >85% seat quota usage over last 90 days.',
+              potentialAdditionalRevenue: 240,
+              priority: 'High',
+              suggestedTiming: 'Next QBR Review',
+            },
+          ],
+          recommendations: ['Pitch Enterprise Scale annual bundle with 15% multi-seat discount'],
+          summary: `${cust.company} demonstrates high feature adoption and expansion readiness.`,
+          generatedAt: new Date(),
+        });
+      }
     }
 
     console.log('[Seed] Creating 12 Sales Pipeline Leads...');

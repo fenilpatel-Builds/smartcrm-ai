@@ -6,6 +6,8 @@ import { Payment } from '../../models/Payment.js';
 import { Invoice } from '../../models/Invoice.js';
 import { AIInsight } from '../../models/AIInsight.js';
 import { InteractionLog } from '../../models/InteractionLog.js';
+import { Deal } from '../../models/Deal.js';
+import { Lead } from '../../models/Lead.js';
 import {
   calculateSubscriptionMRR,
   calculateSubscriptionARR,
@@ -147,10 +149,13 @@ export const getDashboardMetrics = async (organizationId) => {
     const yr = d.getFullYear();
     const mo = d.getMonth() + 1;
     const match = monthlyPayments.find((p) => p._id.year === yr && p._id.month === mo);
+    const rev = match ? Math.round(match.revenue) : 0;
+    const txCount = match ? match.count : 0;
     revenueTrend.push({
       month: `${monthNames[mo - 1]} ${yr}`,
-      revenue: match ? Math.round(match.revenue) : 0,
-      transactions: match ? match.count : 0,
+      revenue: rev,
+      transactions: txCount,
+      avgTicket: txCount > 0 ? Math.round(rev / txCount) : 0,
     });
   }
 
@@ -216,24 +221,113 @@ export const getDashboardMetrics = async (organizationId) => {
   const arpu = calculateARPU(currentMRR, activeCustomers);
   const ltv = calculateLTV(arpu, churnRate);
 
+  // 11. AI Risk Tier Distribution
+  const riskAgg = await AIInsight.aggregate([
+    { $match: { organizationId: orgId } },
+    {
+      $group: {
+        _id: '$riskLevel',
+        count: { $sum: 1 },
+        avgScore: { $avg: '$riskScore' },
+      },
+    },
+  ]);
+
+  const riskOrder = ['Low', 'Medium', 'High'];
+  const aiRiskDistribution = riskOrder.map((lvl) => {
+    const found = riskAgg.find((r) => r._id === lvl);
+    return {
+      level: `${lvl} Risk`,
+      count: found ? found.count : 0,
+      avgScore: found ? Math.round(found.avgScore) : 0,
+    };
+  });
+
+  // 12. Sales Deal & Lead Pipeline Funnel
+  const [dealAgg, leadAgg, sourceAgg] = await Promise.all([
+    Deal.aggregate([
+      { $match: { organizationId: orgId, isDeleted: false } },
+      { $group: { _id: '$stage', count: { $sum: 1 }, value: { $sum: '$value' } } },
+    ]),
+    Lead.aggregate([
+      { $match: { organizationId: orgId, isDeleted: false } },
+      { $group: { _id: '$stage', count: { $sum: 1 }, value: { $sum: '$estimatedValue' } } },
+    ]),
+    Customer.aggregate([
+      { $match: { organizationId: orgId, isDeleted: false } },
+      { $group: { _id: '$source', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]),
+  ]);
+
+  const dealStageLabels = {
+    discovery: 'Discovery',
+    qualified: 'Qualified',
+    proposal: 'Proposal',
+    negotiation: 'Negotiation',
+    closed_won: 'Closed Won',
+    closed_lost: 'Closed Lost',
+  };
+
+  const dealPipelineSummary = Object.keys(dealStageLabels).map((key) => {
+    const found = dealAgg.find((d) => d._id === key);
+    return {
+      stage: dealStageLabels[key],
+      count: found ? found.count : 0,
+      value: found ? Math.round(found.value) : 0,
+    };
+  });
+
+  const leadStageLabels = {
+    new_lead: 'New Lead',
+    contacted: 'Contacted',
+    qualified: 'Qualified',
+    proposal_sent: 'Proposal',
+    negotiation: 'Negotiation',
+    converted: 'Converted',
+  };
+
+  const leadPipelineSummary = Object.keys(leadStageLabels).map((key) => {
+    const found = leadAgg.find((l) => l._id === key);
+    return {
+      stage: leadStageLabels[key],
+      count: found ? found.count : 0,
+      value: found ? Math.round(found.value) : 0,
+    };
+  });
+
+  const customerSources = sourceAgg.map((s) => ({
+    source: (s._id || 'other').replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    count: s.count,
+  }));
+
+  const totalPipelineValue = dealAgg
+    .filter((d) => d._id !== 'closed_lost')
+    .reduce((sum, d) => sum + (d.value || 0), 0);
+
   return {
     kpis: {
       totalCustomers: { value: totalCustomers, change: customerGrowthPct, isPositive: customerGrowthPct >= 0 },
       activeCustomers: { value: activeCustomers },
       totalSubscriptions: { value: totalSubscriptionsCount },
-      mrr: { value: currentMRR, label: `$${currentMRR.toLocaleString()}` },
-      arr: { value: currentARR, label: `$${currentARR.toLocaleString()}` },
-      arpu: { value: arpu, label: `$${arpu.toLocaleString()}` },
-      ltv: { value: ltv, label: `$${ltv.toLocaleString()}` },
+      mrr: { value: currentMRR, label: `$${currentMRR.toLocaleString('en-US')}` },
+      arr: { value: currentARR, label: `$${currentARR.toLocaleString('en-US')}` },
+      arpu: { value: arpu, label: `$${arpu.toLocaleString('en-US')}` },
+      ltv: { value: ltv, label: `$${ltv.toLocaleString('en-US')}` },
       churnRate: { value: churnRate, label: `${churnRate}%` },
       pendingPayments: { count: pendingPaymentsCount, amount: pendingPaymentsAmount },
       upcomingRenewals: { count: upcomingRenewalsCount },
       highRiskCustomers: { count: highRiskCount },
+      pipelineValue: { value: totalPipelineValue, label: `$${totalPipelineValue.toLocaleString('en-US')}` },
     },
     revenueTrend,
     subscriptionDistribution,
     planRevenue: planRevenueAgg,
     customerLifecycle,
+    aiRiskDistribution,
+    dealPipelineSummary,
+    leadPipelineSummary,
+    customerSources,
     upcomingRenewalsList,
     highRiskInsights,
     recentActivities,
@@ -282,6 +376,39 @@ export const getReportsData = async (organizationId, { startDate, endDate, repor
     lifecycleStatus: 'churned',
   }).select('name company email updatedAt');
 
+  // 5. Payment Method & Monthly Trend Breakdowns for Visual Reports
+  const methodMap = {};
+  const monthlyMap = {};
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  payments
+    .filter((p) => p.status === 'paid')
+    .forEach((p) => {
+      const mKey = (p.paymentMethod || 'other').replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      if (!methodMap[mKey]) methodMap[mKey] = { method: mKey, count: 0, amount: 0 };
+      methodMap[mKey].count += 1;
+      methodMap[mKey].amount = Math.round((methodMap[mKey].amount + p.amount) * 100) / 100;
+
+      const d = new Date(p.paidAt || p.createdAt);
+      const ymKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+      if (!monthlyMap[ymKey]) monthlyMap[ymKey] = { key: ymKey, month: label, collected: 0, count: 0 };
+      monthlyMap[ymKey].collected = Math.round((monthlyMap[ymKey].collected + p.amount) * 100) / 100;
+      monthlyMap[ymKey].count += 1;
+    });
+
+  const paymentMethodBreakdown = Object.values(methodMap).sort((a, b) => b.amount - a.amount);
+  const revenueByPeriod = Object.values(monthlyMap).sort((a, b) => a.key.localeCompare(b.key));
+
+  const sourceMap = {};
+  customerAcquisitions.forEach((c) => {
+    const sKey = (c.source || 'other').replace('_', ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+    sourceMap[sKey] = (sourceMap[sKey] || 0) + 1;
+  });
+  const sourceBreakdown = Object.entries(sourceMap)
+    .map(([source, count]) => ({ source, count }))
+    .sort((a, b) => b.count - a.count);
+
   return {
     summary: {
       totalAcquired: customerAcquisitions.length,
@@ -296,5 +423,8 @@ export const getReportsData = async (organizationId, { startDate, endDate, repor
     payments,
     subscriptions,
     churnedCustomers,
+    paymentMethodBreakdown,
+    revenueByPeriod,
+    sourceBreakdown,
   };
 };
